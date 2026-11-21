@@ -1,0 +1,51 @@
+name: Java CI with Maven
+
+on:
+  # Run the checks for changes going into the main branch.
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Allow maintainers to start the workflow manually from GitHub Actions.
+  workflow_dispatch:
+
+# CI only needs to read the repository source.
+permissions:
+  contents: read
+
+# Stop older runs for the same branch or pull request when newer commits arrive.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Verify and build container
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # The test profile uses the in-memory H2 database; CI does not need PostgreSQL credentials.
+      SPRING_PROFILES_ACTIVE: test
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          # CI does not push commits or tags, so it does not need checkout to retain its token.
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          # Reuse Maven dependencies across runs to reduce build time.
+          cache: maven
+
+      # Run the full Maven verification lifecycle, including compilation and tests.
+      - name: Verify with Maven
+        run: ./mvnw --batch-mode --no-transfer-progress clean verify
+
+      # Build locally in CI to catch Dockerfile and container packaging errors; do not publish it.
+      - name: Build Docker image
+        run: docker build --pull --tag glow-backend:ci .
