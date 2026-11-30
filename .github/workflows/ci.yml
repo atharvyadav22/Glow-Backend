@@ -1,37 +1,40 @@
-name: Java CI with Maven
+# CI ONLY: checks the Spring Boot build/tests and verifies the Docker image builds.
+# The image stays on the temporary GitHub runner. This workflow does NOT push or deploy it.
+name: Glow Backend CI (Maven + Docker build check)
 
 on:
-  # Run the checks for changes going into the main branch.
+  # Run checks for commits pushed to main and pull requests targeting main.
   push:
     branches: [main]
   pull_request:
     branches: [main]
-  # Allow maintainers to start the workflow manually from GitHub Actions.
+  # Also allow a maintainer to start a run from the Actions page.
   workflow_dispatch:
 
-# CI only needs to read the repository source.
+# Read-only access is enough: this workflow does not publish packages or change repository files.
 permissions:
   contents: read
 
-# Stop older runs for the same branch or pull request when newer commits arrive.
+# Cancel an older run when a newer commit arrives for the same branch or pull request.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Verify and build container
+    # This job must pass before it can be selected as a required merge check.
+    name: CI checks (Java 17, tests, Docker build only)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # The test profile uses the in-memory H2 database; CI does not need PostgreSQL credentials.
+      # The repository's test profile uses in-memory H2; no PostgreSQL service or DB secrets are needed.
       SPRING_PROFILES_ACTIVE: test
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          # CI does not push commits or tags, so it does not need checkout to retain its token.
+          # The workflow only reads and builds; it does not need to keep a GitHub token in the checkout.
           persist-credentials: false
 
       - name: Set up Java 17
@@ -39,13 +42,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          # Reuse Maven dependencies across runs to reduce build time.
+          # Cache Maven dependencies to reduce download/build time on later runs.
           cache: maven
 
-      # Run the full Maven verification lifecycle, including compilation and tests.
-      - name: Verify with Maven
+      - name: Run Maven verification (compile + tests)
         run: ./mvnw --batch-mode --no-transfer-progress clean verify
 
-      # Build locally in CI to catch Dockerfile and container packaging errors; do not publish it.
-      - name: Build Docker image
+      # Build the image only to validate the Dockerfile and container packaging.
+      # No registry login, image upload, or deployment happens in this step.
+      - name: Verify Docker image builds (no push)
         run: docker build --pull --tag glow-backend:ci .
