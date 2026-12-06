@@ -1,34 +1,66 @@
-version: "3.8"
 
 services:
+  # Spring Boot backend
+  glow:
+    # LOCAL: Build image from the project Dockerfile
+    build: .
+
+    # AWS: Replace build with the ECR image
+    # image: 912281739635.dkr.ecr.ap-southeast-2.amazonaws.com/glow-backend:latest
+
+    # Target architecture: AMD64 (AWS EC2)
+    platform: linux/amd64
+
+    container_name: glow-backend
+    restart: unless-stopped
+
+    ports:
+      - "8080:8080"
+
+    # Application configuration from .env
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/skincare_db
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ACCESS_EXPIRY: ${JWT_ACCESS_EXPIRY:-900000}
+      JWT_REFRESH_EXPIRY: ${JWT_REFRESH_EXPIRY:-604800000}
+      PORT: 8080
+
+    # Start backend only after PostgreSQL is healthy
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # PostgreSQL database
   postgres:
-    image: postgres:15
+    image: postgres:18
+
+    # Target architecture: AMD64 (AWS EC2)
+    platform: linux/amd64
+
     container_name: glow-postgres
-    restart: always
+    restart: unless-stopped
+
     environment:
       POSTGRES_DB: skincare_db
-      POSTGRES_USER: skincare_user
-      POSTGRES_PASSWORD: skincare_pass
-    ports:
-      - "5432:5432"
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+
+    # Persist database data across container restarts
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
 
-#If Want to use inbuild db
-#  backend:
-#    build: .
-#    container_name: glow-backend
-#    depends_on:
-#      - postgres
-#    ports:
-#      - "8080:8080"
-#    environment:
-#      DB_URL: jdbc:postgresql://postgres:5432/skincare_db
-#      DB_USERNAME: skincare_user
-#      DB_PASSWORD: skincare_pass
-#      JWT_SECRET: local-secret
-#      PORT: 8080
-#
-#volumes:
-#  postgres_data:
+    # Check database readiness before starting backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
+# Persistent PostgreSQL storage
+volumes:
+  postgres_data:
+
+# Validate resolved configuration in project cmd:
+# docker compose config
