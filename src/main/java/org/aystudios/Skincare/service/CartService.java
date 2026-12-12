@@ -12,12 +12,11 @@ import org.aystudios.Skincare.repository.CartRepository;
 import org.aystudios.Skincare.repository.ProductRepository;
 import org.aystudios.Skincare.repository.UserRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-
 @Service
 public class CartService {
 
@@ -32,8 +31,9 @@ public class CartService {
     }
 
     // ----- Cart Response Builder -----
+    // NOTE: package-private so Spring's proxy can apply @Transactional
     @Transactional(readOnly = true)
-    private CartResponseDTO buildCartResponse(Long userId){
+    CartResponseDTO buildCartResponse(Long userId) {
 
         List<CartItemEntity> cartItems = cartRepository.findByUserId(userId);
         List<CartItemResponseDTO> response = new ArrayList<>();
@@ -50,13 +50,15 @@ public class CartService {
 
     // ----- Add to Cart -----
     @Transactional
-    public CartResponseDTO addToCart(String email, CartRequestDTO dto) {
+    public CartResponseDTO addToCart(Long userId, CartRequestDTO dto) {
 
-        UserEntity userEntity = userRepository.findByEmail(email).orElseThrow(() -> new UserNotFoundException(email));
-        ProductEntity productEntity = productRepository.findById(dto.getProductId()).orElseThrow(() -> new ProductNotFoundException());
+        UserEntity userEntity = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+        ProductEntity productEntity = productRepository.findById(dto.getProductId())
+                .orElseThrow(ProductNotFoundException::new);
 
         CartItemEntity cartItemEntity = cartRepository.findByUserAndProduct(userEntity, productEntity)
-                .orElse((null));
+                .orElse(null);
 
         if(cartItemEntity == null){
             cartItemEntity = new CartItemEntity(null, userEntity, productEntity, dto.getQuantity());
@@ -70,22 +72,23 @@ public class CartService {
     }
 
     // ----- Get Cart Items -----
-    public CartResponseDTO getMyCart(String email) {
-
-        UserEntity userEntity = userRepository.findByEmail(email).orElseThrow(() -> new UserNotFoundException(email));
-        return buildCartResponse(userEntity.getId());
+    public CartResponseDTO getMyCart(Long userId) {
+        if (!userRepository.existsById(userId)) {
+            throw new UserNotFoundException("User not found with id: " + userId);
+        }
+        return buildCartResponse(userId);
     }
 
 
     // ----- Remove Item -----
     @Transactional
-    public CartResponseDTO removeItem(String email, Long productId) {
+    public CartResponseDTO removeItem(Long userId, Long productId) {
 
-        UserEntity user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new UserNotFoundException(email));
+        UserEntity user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
 
         ProductEntity product = productRepository.findById(productId)
-                .orElseThrow(() -> new ProductNotFoundException());
+                .orElseThrow(ProductNotFoundException::new);
 
         cartRepository.deleteByUserAndProduct(user, product);
 
@@ -102,19 +105,14 @@ public class CartService {
     }
 
     // ----- Cart Checkout -----
-    public CartCheckoutResponseDTO checkout(String email){
+    public CartCheckoutResponseDTO checkout(Long userId){
 
-        UserEntity userEntity = userRepository.findByEmail(email).orElseThrow(() -> new UserNotFoundException(email));
+        UserEntity userEntity = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
         UserProfileResponseDTO userProfile = UserMapper.toDTO(userEntity);
 
-        List<PaymentMode> paymentModes = new ArrayList<>();
-        for (PaymentMode mode: PaymentMode.values()){
-            paymentModes.add(mode);
-        }
+        List<PaymentMode> paymentModes = List.of(PaymentMode.values());
 
         return new CartCheckoutResponseDTO(userProfile, buildCartResponse(userEntity.getId()), paymentModes);
-
     }
-
-
 }

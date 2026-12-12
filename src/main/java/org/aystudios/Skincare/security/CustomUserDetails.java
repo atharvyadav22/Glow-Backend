@@ -33,7 +33,11 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority("ROLE_" + role));
+        if (role == null || role.isBlank()) {
+            return List.of();
+        }
+        String formattedRole = role.startsWith("ROLE_") ? role : "ROLE_" + role;
+        return List.of(new SimpleGrantedAuthority(formattedRole));
     }
 
     @Override

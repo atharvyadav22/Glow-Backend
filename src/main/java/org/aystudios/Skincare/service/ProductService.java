@@ -6,10 +6,6 @@ import org.aystudios.Skincare.entity.ProductEntity;
 import org.aystudios.Skincare.exception.general.ResourceNotFoundException;
 import org.aystudios.Skincare.mapper.ProductMapper;
 import org.aystudios.Skincare.repository.ProductRepository;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.CachePut;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -19,8 +15,7 @@ import java.util.List;
 
 
 @Service
-public class
-ProductService {
+public class ProductService {
 
     private final ProductRepository productRepository;
 
@@ -49,7 +44,6 @@ ProductService {
         return productEntities.map(item -> ProductMapper.toResponse(item));
     }
 
-    @Cacheable(value = "products", key = "#id")
     public ProductResponseDTO getProductById(Long id) {
         ProductEntity entity = productRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Product not found with id " + id));
 
@@ -65,7 +59,6 @@ ProductService {
     }
 
 
-    @CachePut(value = "products", key = "#id")
     public ProductResponseDTO updateProduct(Long id, ProductRequestDTO dto) {
 
         ProductEntity existing = productRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Product not found with id " + id));
@@ -83,7 +76,6 @@ ProductService {
     }
 
 
-    @CacheEvict(value = "products", key = "#id")
     public void deleteProduct(Long id) {
 
         if (!productRepository.existsById(id)) {
