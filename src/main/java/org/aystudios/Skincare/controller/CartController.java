@@ -9,6 +9,7 @@ import org.aystudios.Skincare.dto.CartResponseDTO;
 import org.aystudios.Skincare.security.CustomUserDetails;
 import org.aystudios.Skincare.service.CartService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -50,6 +51,7 @@ public class CartController {
         return ResponseEntity.ok(response);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/all")
     public ResponseEntity<List<CartItemResponseDTO>> getAllCart() {
         List<CartItemResponseDTO> response = cartService.getAllCartItems();

@@ -41,6 +41,7 @@ public class OrderController {
         return ResponseEntity.ok(orderService.getMyOrders(user.getId()));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PatchMapping("/{orderId}/status")
     public ResponseEntity<OrderResponseDTO> updateOrderStatus(
             @PathVariable Long orderId,

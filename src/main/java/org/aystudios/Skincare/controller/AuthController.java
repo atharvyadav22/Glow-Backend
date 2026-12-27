@@ -6,14 +6,11 @@ import org.aystudios.Skincare.dto.LoginRequestDTO;
 import org.aystudios.Skincare.dto.LoginResponseDTO;
 import org.aystudios.Skincare.dto.RefreshRequestDTO;
 import org.aystudios.Skincare.dto.SignUpRequestDTO;
-import org.aystudios.Skincare.dto.UserProfileResponseDTO;
 import org.aystudios.Skincare.service.AuthService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -50,11 +47,5 @@ public class AuthController {
     @PostMapping("/refresh")
     public ResponseEntity<LoginResponseDTO> refreshToken(@Valid @RequestBody RefreshRequestDTO refreshRequestDTO) {
         return ResponseEntity.ok(authService.refreshToken(refreshRequestDTO));
-    }
-
-    @PreAuthorize("hasRole('ADMIN')")
-    @GetMapping("/allusers")
-    public ResponseEntity<List<UserProfileResponseDTO>> getAllUsers() {
-        return ResponseEntity.ok(authService.getAllUsers());
     }
 }

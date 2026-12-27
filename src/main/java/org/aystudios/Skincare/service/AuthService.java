@@ -5,20 +5,16 @@ import org.aystudios.Skincare.dto.LoginRequestDTO;
 import org.aystudios.Skincare.dto.LoginResponseDTO;
 import org.aystudios.Skincare.dto.RefreshRequestDTO;
 import org.aystudios.Skincare.dto.SignUpRequestDTO;
-import org.aystudios.Skincare.dto.UserProfileResponseDTO;
 import org.aystudios.Skincare.entity.Role;
 import org.aystudios.Skincare.entity.UserEntity;
 import org.aystudios.Skincare.exception.auth.InvalidPasswordException;
 import org.aystudios.Skincare.exception.auth.InvalidTokenException;
 import org.aystudios.Skincare.exception.auth.UserAlreadyExistedException;
 import org.aystudios.Skincare.exception.auth.UserNotFoundException;
-import org.aystudios.Skincare.mapper.UserMapper;
 import org.aystudios.Skincare.repository.UserRepository;
 import org.aystudios.Skincare.util.JwtUtil;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 @Service
 public class AuthService {
@@ -77,11 +73,5 @@ public class AuthService {
                 jwtUtil.generateRefreshToken(user.getId(), user.getEmail()),
                 jwtUtil.getAccessTokenExpiry()
         );
-    }
-
-    public List<UserProfileResponseDTO> getAllUsers() {
-        return userRepository.findAll().stream()
-                .map(UserMapper::toDTO)
-                .toList();
     }
 }

@@ -7,6 +7,9 @@ import org.aystudios.Skincare.exception.auth.UserNotFoundException;
 import org.aystudios.Skincare.mapper.UserMapper;
 import org.aystudios.Skincare.repository.UserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 @Service
 public class UserService {
@@ -22,6 +25,14 @@ public class UserService {
         UserEntity userEntity = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
         return UserMapper.toDTO(userEntity);
+    }
+
+    // ----- Get All Users (Admin) -----
+    @Transactional(readOnly = true)
+    public List<UserProfileResponseDTO> getAllUsers() {
+        return userRepository.findAll().stream()
+                .map(UserMapper::toDTO)
+                .toList();
     }
 
     // ----- Update Profile -----
