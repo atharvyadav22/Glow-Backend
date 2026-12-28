@@ -6,9 +6,9 @@ spring:
     password:
 
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: create-drop
-    database-platform: org.hibernate.dialect.H2Dialect
 
 jwt:
   secret: test-secret-key-that-is-at-least-32-bytes-long-for-hs256

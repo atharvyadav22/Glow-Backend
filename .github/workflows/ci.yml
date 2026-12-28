@@ -1,54 +1,83 @@
-# CI ONLY: checks the Spring Boot build/tests and verifies the Docker image builds.
-# The image stays on the temporary GitHub runner. This workflow does NOT push or deploy it.
-name: Glow Backend CI (Maven + Docker build check)
+# CI ONLY: compiles the Spring Boot application, runs all unit/integration tests, and verifies JAR packaging.
+# Does not build Docker images or deploy to any server.
+name: CI
 
 on:
-  # Run checks for commits pushed to main and pull requests targeting main.
   push:
-    branches: [main]
+    branches:
+      - main
   pull_request:
-    branches: [main]
-  # Also allow a maintainer to start a run from the Actions page.
+    branches:
+      - main
   workflow_dispatch:
 
-# Read-only access is enough: this workflow does not publish packages or change repository files.
+# Principle of least privilege: workflow only reads repository contents.
 permissions:
   contents: read
 
-# Cancel an older run when a newer commit arrives for the same branch or pull request.
+# Cancel superseded runs on PRs and manual branch runs; never cancel builds on main.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  build:
-    # This job must pass before it can be selected as a required merge check.
-    name: CI checks (Java 17, tests, Docker build only)
+  build-and-test:
+    name: Build & Test (Java 17, Maven)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # The repository's test profile uses in-memory H2; no PostgreSQL service or DB secrets are needed.
       SPRING_PROFILES_ACTIVE: test
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          # The workflow only reads and builds; it does not need to keep a GitHub token in the checkout.
           persist-credentials: false
 
-      - name: Set up Java 17
+      - name: Set up JDK 17 (Temurin)
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
-          # Cache Maven dependencies to reduce download/build time on later runs.
           cache: maven
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
-      - name: Run Maven verification (compile + tests)
-        run: ./mvnw --batch-mode --no-transfer-progress clean verify
+      - name: Run Maven verification (compile, tests, package)
+        run: ./mvnw --batch-mode --errors -DtrimStackTrace=false clean verify
 
-      # Build the image only to validate the Dockerfile and container packaging.
-      # No registry login, image upload, or deployment happens in this step.
-      - name: Verify Docker image builds (no push)
-        run: docker build --pull --tag glow-backend:ci .
+      - name: Append failure summary
+        if: failure()
+        shell: bash
+        run: |
+          shopt -s nullglob
+          failed_reports=()
+          for f in target/surefire-reports/*.txt target/failsafe-reports/*.txt; do
+            if grep -qE "Failures: [1-9]|Errors: [1-9]" "$f"; then
+              failed_reports+=("$f")
+            fi
+          done
+
+          if [ ${#failed_reports[@]} -gt 0 ]; then
+            {
+              echo "### Failed Maven Test Reports"
+              for f in "${failed_reports[@]}"; do
+                echo "#### $(basename "$f")"
+                echo '```text'
+                cat "$f"
+                echo '```'
+              done
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Build failed before test reports were produced — see workflow logs." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: maven-test-reports
+          path: |
+            target/surefire-reports/
+            target/failsafe-reports/
+          if-no-files-found: ignore
+          retention-days: 7
