@@ -6,7 +6,9 @@ import org.aystudios.Skincare.dto.LoginRequestDTO;
 import org.aystudios.Skincare.dto.LoginResponseDTO;
 import org.aystudios.Skincare.dto.RefreshRequestDTO;
 import org.aystudios.Skincare.dto.SignUpRequestDTO;
+import org.aystudios.Skincare.dto.SignUpResponseDTO;
 import org.aystudios.Skincare.service.AuthService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -34,9 +36,8 @@ public class AuthController {
     }
 
     @PostMapping("/signup")
-    public ResponseEntity<String> signUp(@Valid @RequestBody SignUpRequestDTO signUpRequestDTO) {
-        authService.signUp(signUpRequestDTO);
-        return ResponseEntity.ok("User created successfully");
+    public ResponseEntity<SignUpResponseDTO> signUp(@Valid @RequestBody SignUpRequestDTO signUpRequestDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(authService.signUp(signUpRequestDTO));
     }
 
     @PostMapping("/login")

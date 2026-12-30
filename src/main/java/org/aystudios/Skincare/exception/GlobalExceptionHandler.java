@@ -2,16 +2,22 @@ package org.aystudios.Skincare.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.aystudios.Skincare.dto.ApiErrorResponse;
-import org.aystudios.Skincare.exception.auth.*;
+import org.aystudios.Skincare.exception.auth.InvalidTokenException;
+import org.aystudios.Skincare.exception.auth.UnauthorizedActionException;
+import org.aystudios.Skincare.exception.auth.UserAlreadyExistedException;
+import org.aystudios.Skincare.exception.auth.UserNotFoundException;
 import org.aystudios.Skincare.exception.general.BadRequestException;
 import org.aystudios.Skincare.exception.general.ResourceNotFoundException;
 import org.aystudios.Skincare.exception.product.ProductNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AccountStatusException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -82,10 +88,28 @@ public class GlobalExceptionHandler {
 
     // ===================== AUTHENTICATION & AUTHORIZATION =====================
 
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<ApiErrorResponse> handleBadCredentials(
+            BadCredentialsException ex, HttpServletRequest req) {
+        return build(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Invalid email or password", req);
+    }
+
+    @ExceptionHandler(AccountStatusException.class)
+    public ResponseEntity<ApiErrorResponse> handleAccountStatus(
+            AccountStatusException ex, HttpServletRequest req) {
+        return build(HttpStatus.FORBIDDEN, "ACCOUNT_DISABLED", ex.getMessage(), req);
+    }
+
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ApiErrorResponse> handleAuthenticationException(
             AuthenticationException ex, HttpServletRequest req) {
         return build(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "JWT token is missing, invalid, or expired", req);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleDataIntegrityViolation(
+            DataIntegrityViolationException ex, HttpServletRequest req) {
+        return build(HttpStatus.CONFLICT, "CONFLICT", "A resource with the given unique value already exists", req);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -94,15 +118,9 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.FORBIDDEN, "FORBIDDEN", "You do not have permission to access this resource", req);
     }
 
-    @ExceptionHandler(InvalidPasswordException.class)
-    public ResponseEntity<ApiErrorResponse> handleInvalidPassword(
-            InvalidPasswordException ex, HttpServletRequest req) {
-        return build(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", ex.getMessage(), req);
-    }
-
-    @ExceptionHandler({InvalidTokenException.class, TokenExpiredException.class})
+    @ExceptionHandler(InvalidTokenException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidToken(
-            RuntimeException ex, HttpServletRequest req) {
+            InvalidTokenException ex, HttpServletRequest req) {
         return build(HttpStatus.UNAUTHORIZED, "INVALID_TOKEN", ex.getMessage(), req);
     }
 

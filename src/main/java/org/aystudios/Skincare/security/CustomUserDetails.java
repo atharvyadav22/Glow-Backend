@@ -11,12 +11,20 @@ public class CustomUserDetails implements UserDetails {
 
     private final Long id;
     private final String email;
+    private final String password;
     private final String role;
+    private final boolean enabled;
 
-    public CustomUserDetails(Long id, String email, String role) {
+    public CustomUserDetails(Long id, String email, String password, String role, boolean enabled) {
         this.id = id;
         this.email = email;
+        this.password = password;
         this.role = role;
+        this.enabled = enabled;
+    }
+
+    public CustomUserDetails(Long id, String email, String role) {
+        this(id, email, null, role, true);
     }
 
     public Long getId() {
@@ -42,7 +50,7 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public String getPassword() {
-        return null; // Not needed for JWT stateless auth
+        return password;
     }
 
     @Override
@@ -67,6 +75,6 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        return enabled;
     }
 }

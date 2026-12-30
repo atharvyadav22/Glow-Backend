@@ -5,6 +5,8 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
+import java.util.Locale;
+
 @Data
 public class LoginRequestDTO {
 
@@ -16,5 +18,9 @@ public class LoginRequestDTO {
     @Schema(description = "For testing use this password:",example = "123456")
     @NotBlank(message = "Password cannot be blank")
     private String password;
+
+    public void setEmail(String email) {
+        this.email = email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+    }
 
 }

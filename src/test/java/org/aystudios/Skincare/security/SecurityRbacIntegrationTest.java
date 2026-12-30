@@ -5,7 +5,7 @@ import org.aystudios.Skincare.entity.OrderEntity;
 import org.aystudios.Skincare.entity.OrderStatus;
 import org.aystudios.Skincare.entity.PaymentStatus;
 import org.aystudios.Skincare.repository.OrderRepository;
-import org.aystudios.Skincare.util.JwtUtil;
+import org.aystudios.Skincare.service.JwtTokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,7 +37,7 @@ class SecurityRbacIntegrationTest {
     private MockMvc mockMvc;
 
     @Autowired
-    private JwtUtil jwtUtil;
+    private JwtTokenService jwtTokenService;
 
     @Autowired
     private OrderRepository orderRepository;
@@ -49,9 +49,9 @@ class SecurityRbacIntegrationTest {
     @BeforeEach
     void setUp() {
         orderRepository.deleteAll();
-        userToken = "Bearer " + jwtUtil.generateAccessToken(1L, "user@example.com", "USER");
-        otherUserToken = "Bearer " + jwtUtil.generateAccessToken(2L, "other@example.com", "USER");
-        adminToken = "Bearer " + jwtUtil.generateAccessToken(99L, "admin@example.com", "ADMIN");
+        userToken = "Bearer " + jwtTokenService.generateAccessToken(1L, "user@example.com", "USER");
+        otherUserToken = "Bearer " + jwtTokenService.generateAccessToken(2L, "other@example.com", "USER");
+        adminToken = "Bearer " + jwtTokenService.generateAccessToken(99L, "admin@example.com", "ADMIN");
     }
 
     @Test
