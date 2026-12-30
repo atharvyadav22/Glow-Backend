@@ -1,19 +1,21 @@
 package org.aystudios.Skincare.service;
 
-import io.jsonwebtoken.Claims;
 import org.aystudios.Skincare.dto.LoginRequestDTO;
 import org.aystudios.Skincare.dto.LoginResponseDTO;
 import org.aystudios.Skincare.dto.RefreshRequestDTO;
 import org.aystudios.Skincare.dto.SignUpRequestDTO;
+import org.aystudios.Skincare.dto.SignUpResponseDTO;
 import org.aystudios.Skincare.entity.Role;
 import org.aystudios.Skincare.entity.UserEntity;
-import org.aystudios.Skincare.exception.auth.InvalidPasswordException;
 import org.aystudios.Skincare.exception.auth.InvalidTokenException;
 import org.aystudios.Skincare.exception.auth.UserAlreadyExistedException;
-import org.aystudios.Skincare.exception.auth.UserNotFoundException;
 import org.aystudios.Skincare.repository.UserRepository;
-import org.aystudios.Skincare.util.JwtUtil;
+import org.aystudios.Skincare.security.CustomUserDetails;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -21,57 +23,61 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtUtil jwtUtil;
+    private final AuthenticationManager authenticationManager;
+    private final JwtTokenService jwtTokenService;
 
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            JwtUtil jwtUtil
+            AuthenticationManager authenticationManager,
+            JwtTokenService jwtTokenService
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
-        this.jwtUtil = jwtUtil;
+        this.authenticationManager = authenticationManager;
+        this.jwtTokenService = jwtTokenService;
     }
 
-    public void signUp(SignUpRequestDTO dto) {
-        if (userRepository.findByEmail(dto.getEmail()).isPresent()) {
-            throw new UserAlreadyExistedException(dto.getEmail());
+    public SignUpResponseDTO signUp(SignUpRequestDTO dto) {
+        String email = dto.getEmail();
+        if (userRepository.findByEmail(email).isPresent()) {
+            throw new UserAlreadyExistedException(email);
         }
 
         UserEntity user = new UserEntity();
-        user.setEmail(dto.getEmail());
+        user.setEmail(email);
         user.setPassword(passwordEncoder.encode(dto.getPassword()));
         user.setRole(Role.USER);
-        userRepository.save(user);
+        UserEntity saved = userRepository.save(user);
+
+        return new SignUpResponseDTO(saved.getEmail(), "User created successfully");
     }
 
     public LoginResponseDTO login(LoginRequestDTO dto) {
-        UserEntity user = userRepository.findByEmail(dto.getEmail())
-                .orElseThrow(() -> new UserNotFoundException(dto.getEmail()));
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(dto.getEmail(), dto.getPassword())
+        );
 
-        if (!passwordEncoder.matches(dto.getPassword(), user.getPassword())) {
-            throw new InvalidPasswordException();
-        }
+        CustomUserDetails principal = (CustomUserDetails) authentication.getPrincipal();
 
         return new LoginResponseDTO(
-                jwtUtil.generateAccessToken(user.getId(), user.getEmail(), user.getRole().name()),
-                jwtUtil.generateRefreshToken(user.getId(), user.getEmail()),
-                jwtUtil.getAccessTokenExpiry()
+                jwtTokenService.generateAccessToken(principal.getId(), principal.getEmail(), principal.getRole()),
+                jwtTokenService.generateRefreshToken(principal.getId(), principal.getEmail()),
+                jwtTokenService.getAccessTokenExpiry()
         );
     }
 
     public LoginResponseDTO refreshToken(RefreshRequestDTO dto) {
-        Claims claims = jwtUtil.validateRefreshToken(dto.getRefreshToken())
+        Jwt jwt = jwtTokenService.validateRefreshToken(dto.getRefreshToken());
+        Long userId = jwtTokenService.extractUserId(jwt);
+
+        UserEntity user = userRepository.findById(userId)
                 .orElseThrow(InvalidTokenException::new);
 
-        Long userId = jwtUtil.extractUserId(claims);
-        UserEntity user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
-
         return new LoginResponseDTO(
-                jwtUtil.generateAccessToken(user.getId(), user.getEmail(), user.getRole().name()),
-                jwtUtil.generateRefreshToken(user.getId(), user.getEmail()),
-                jwtUtil.getAccessTokenExpiry()
+                jwtTokenService.generateAccessToken(user.getId(), user.getEmail(), user.getRole().name()),
+                jwtTokenService.generateRefreshToken(user.getId(), user.getEmail()),
+                jwtTokenService.getAccessTokenExpiry()
         );
     }
 }

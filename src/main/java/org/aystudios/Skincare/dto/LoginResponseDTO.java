@@ -8,5 +8,5 @@ import lombok.Data;
 public class LoginResponseDTO {
     private String accessToken;
     private String refreshToken;
-    long expiresIn;
+    private long expiresIn;
 }
