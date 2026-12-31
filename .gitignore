@@ -1,11 +1,9 @@
 # =========================
-# Maven / Gradle
+# Gradle
 # =========================
-target/
+.gradle/
 build/
-!.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
+!gradle/wrapper/gradle-wrapper.jar
 !**/src/main/**/build/
 !**/src/test/**/build/
 
