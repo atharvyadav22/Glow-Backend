@@ -47,6 +47,7 @@
 | ---------- | --------------------- |
 | Language   | Java 17               |
 | Framework  | Spring Boot 3         |
+| Build      | Gradle (Kotlin DSL)   |
 | Security   | Spring Security + JWT |
 | ORM        | Hibernate · JPA       |
 | Database   | PostgreSQL            |
@@ -79,10 +80,10 @@
 
 ---
 
-### 🔹 Local (Maven)
+### 🔹 Local (Gradle)
 
 ```bash
-./mvnw spring-boot:run
+./gradlew bootRun
 ```
 
 ---
